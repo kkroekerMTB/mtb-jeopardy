@@ -20,7 +20,8 @@ concurrency:
 jobs:
   test:
     name: Playwright Tests
-    runs-on: ubuntu-latest
+    # Pin the OS because Playwright 1.60 does not support Ubuntu 26.04.
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Check out repository
@@ -43,7 +44,8 @@ jobs:
 
   package-site:
     name: Package Site
-    runs-on: ubuntu-latest
+    # Pin the OS because Playwright 1.60 does not support Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     needs: test
 
     steps:
