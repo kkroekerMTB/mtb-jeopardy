@@ -1043,6 +1043,7 @@ test("static file loads only local generated data and self-hosted dependencies",
     "location-sharing.js",
     "cheaterboard.js",
     "random-question.js",
+    "force-reload.js",
     "session-upload.js"
   ]);
   expect(scriptSources.every((source) => !/^https?:/i.test(source))).toBe(true);

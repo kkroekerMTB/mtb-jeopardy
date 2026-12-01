@@ -1,0 +1,14 @@
+name: Refresh Today's Game
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  refresh-and-deploy:
+    # Reuse the tests, day lock, and shared Pages deployment concurrency group.
+    uses: ./.github/workflows/pages.yml

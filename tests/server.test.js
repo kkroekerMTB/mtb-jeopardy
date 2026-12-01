@@ -2,6 +2,106 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { createLeaderboardApp } = require("../server-app");
 
+async function startRefreshApi(t, options) {
+  const server = createLeaderboardApp({}, { gameRefresh: options }).listen(0, "127.0.0.1");
+  t.after(() => server.close());
+  await new Promise(resolve => server.once("listening", resolve));
+  return () => fetch(`http://127.0.0.1:${server.address().port}/api/refresh-game`, { method: "POST" });
+}
+
+const refreshBoard = {
+  selectionDate: "2026-12-01", episodeUrl: "https://www.j-archive.com/showgame.php?game_id=1",
+  categories: [{ title: "Test" }], clues: [{ id: "clue-1" }]
+};
+
+test("refresh uses New York's day and needs no token for an already published board", async (t) => {
+  const post = await startRefreshApi(t, {
+    now: () => new Date("2026-12-02T02:00:00Z"), token: "",
+    fetchImpl: async (url, options) => {
+      assert.match(url, /selection-date=2026-12-01/);
+      assert.equal(options.cache, "no-store");
+      assert.equal(options.method, undefined);
+      return Response.json(refreshBoard);
+    }
+  });
+  const response = await post();
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await response.json(), { status: "ready", selectionDate: "2026-12-01" });
+});
+
+test("stale game dispatches once for simultaneous and repeated requests, then retries after cooldown", async (t) => {
+  let now = new Date("2026-12-01T15:00:00Z");
+  let dispatches = 0;
+  let published = false;
+  const post = await startRefreshApi(t, {
+    now: () => now, token: "server-secret",
+    fetchImpl: async (url, options) => {
+      if (options.method !== "POST") {
+        await new Promise(resolve => setTimeout(resolve, 20));
+        return Response.json({ ...refreshBoard, selectionDate: published ? "2026-12-01" : "2026-11-30" });
+      }
+      dispatches += 1;
+      assert.equal(url, "https://api.github.com/repos/kkroekerMTB/mtb-jeopardy/actions/workflows/refresh-game.yml/dispatches");
+      assert.equal(options.headers.Authorization, "Bearer server-secret");
+      assert.deepEqual(JSON.parse(options.body), { ref: "main" });
+      return new Response(null, { status: 204 });
+    }
+  });
+  for (const response of await Promise.all([post(), post(), post()])) {
+    assert.equal(response.status, 202);
+    assert.deepEqual(await response.json(), { status: "pending", selectionDate: "2026-12-01" });
+  }
+  assert.equal((await post()).status, 202);
+  assert.equal(dispatches, 1);
+  now = new Date("2026-12-01T15:11:00Z");
+  assert.equal((await post()).status, 202);
+  assert.equal(dispatches, 2);
+  published = true;
+  assert.equal((await post()).status, 200);
+  assert.equal(dispatches, 2);
+});
+
+test("refresh failures are retryable and do not expose credentials", async (t) => {
+  let dispatches = 0;
+  const post = await startRefreshApi(t, {
+    now: () => new Date("2026-12-01T15:00:00Z"), token: "server-secret",
+    fetchImpl: async (url, options) => {
+      if (options.method !== "POST") return new Response(null, { status: 404 });
+      dispatches += 1;
+      return new Response("server-secret", { status: dispatches === 1 ? 403 : 200 });
+    }
+  });
+  const failed = await post();
+  assert.equal(failed.status, 502);
+  assert.doesNotMatch(await failed.text(), /server-secret/);
+  assert.equal((await post()).status, 202);
+  assert.equal(dispatches, 2);
+});
+
+test("refresh fails closed for unavailable or malformed published data", async (t) => {
+  for (const upstream of [new Response(null, { status: 503 }), Response.json({ selectionDate: "2026-12-01" })]) {
+    const post = await startRefreshApi(t, {
+      now: () => new Date("2026-12-01T15:00:00Z"), token: "secret",
+      fetchImpl: async (url, options) => {
+        assert.notEqual(options.method, "POST");
+        return upstream;
+      }
+    });
+    assert.equal((await post()).status, 502);
+  }
+});
+
+test("refresh reports missing server configuration when a dispatch is needed", async (t) => {
+  const post = await startRefreshApi(t, {
+    now: () => new Date("2026-12-01T15:00:00Z"), token: "",
+    fetchImpl: async () => new Response(null, { status: 404 })
+  });
+  const response = await post();
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /not configured/);
+});
+
 test("server startup enables cheats for newly created and existing tables", async (t) => {
   const { startServer } = require("../server");
   for (const alreadyExists of [false, true]) {

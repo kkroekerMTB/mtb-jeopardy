@@ -2,6 +2,7 @@ const express = require("express");
 const path = require("node:path");
 const gameRules = require("./data/game-rules.json");
 const { registerCheaterboard } = require("./cheaterboard-server");
+const { registerGameRefresh } = require("./game-refresh-server");
 
 const MAX_SUBMITTED_QUESTIONS = gameRules.maxSubmittedQuestions;
 
@@ -145,7 +146,7 @@ function parseBeforeCutoff(value) {
     return cutoff;
 }
 
-function createLeaderboardApp(client, { cheatClient } = {}) {
+function createLeaderboardApp(client, { cheatClient, gameRefresh } = {}) {
     const app = express();
 
     app.use(express.json({ limit: "16kb" }));
@@ -166,6 +167,7 @@ function createLeaderboardApp(client, { cheatClient } = {}) {
     });
 
     registerCheaterboard(app, cheatClient);
+    registerGameRefresh(app, gameRefresh);
 
     app.get("/api/source-episodes", async (req, res) => {
         const cutoff = parseBeforeCutoff(req.query.before);

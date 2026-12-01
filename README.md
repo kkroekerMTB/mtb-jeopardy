@@ -35,6 +35,16 @@ If the newest playable episode was already used or cannot be loaded, generation 
 
 Local generation uses the production source-episode API by default. Override it with `SCORES_API_URL`. Set `CURRENT_GAME_DATA_URL` to enable the published-board day lock; the Pages workflow sets this automatically, while ordinary local runs remain unlocked.
 
+### Force reload
+
+Use **Force reload** if the scheduled refresh has missed a day. The browser calls `POST /api/refresh-game` on the existing API. The API checks the published board's `selectionDate` using the `America/New_York` calendar day. If today's board is already published, it returns HTTP 200 with `{status: "ready", selectionDate}`. Otherwise it dispatches the new `refresh-game.yml` workflow on `main` and returns HTTP 202 with `{status: "pending", selectionDate}`. The workflow reuses the existing Pages tests, generation, and deployment. The current day's board remains locked, so this control cannot switch episodes during the workday.
+
+The browser checks the published JSON every ten seconds for up to ten minutes. You can keep playing while it waits. Once ready, **Load today's game** reloads the page and resets current board progress and score, including any custom session. A failed request or timeout shows a retry message without clearing your game.
+
+Configure the Azure App Service setting `GAME_REFRESH_GITHUB_TOKEN` with a fine-grained GitHub token scoped to this repository and **Actions: write** permission ([GitHub dispatch API documentation](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event)). Keep the token on the server; it is never included in the static build or browser requests. If your Pages URL differs from `https://kkroekerMTB.github.io/mtb-jeopardy`, also set `CURRENT_GAME_DATA_URL` on the API to the published `data/latest-game.json` URL. Deploy the new workflow to `main` and deploy the API before using the control. A missing token returns HTTP 503 when a dispatch is needed; upstream failures return HTTP 502.
+
+Simultaneous requests share one freshness check/dispatch. Successful dispatches have a ten-minute cooldown per API process and selection date. The shared Pages concurrency group serializes deployments across API instances; the generation day lock preserves the selected episode even if another process requests a duplicate run.
+
 ## Custom sessions
 
 Use **Upload Session** to replace the current game with a local JSON file. The file is read only in the browser and is never sent to the server. Uploading a valid session immediately resets score and board progress while preserving the saved team name, Theme music preference, and Sound effects preference. Custom sessions last only until the page is refreshed, and their scores cannot be submitted to the leaderboard.
@@ -103,7 +113,7 @@ Download [the playable template](data/jeopardy-session-template.json) from the a
 * Disable score submission until at least one clue is answered. Show the number of included questions on the submit button, cap it at the configured maximum, and identify excluded later answers in the confirmation.
 * Enforce the configured question-count range in the score API and store the active `question_limit` on each new score record.
 * The leaderboard should roll up `daily_double_amount` across the selected time window, treat legacy rows without the property as zero, and show the signed result in a `DD Amount` column after Score. Continue ranking by total Score.
-* Do not include a New Game or Reload Latest control. Browser refresh is sufficient.
+* Include a Force reload control to recover from a missed daily refresh, preserving the selected episode once today's board is published.
 * Show the scraped episode title/date in the header when available, but do not block board rendering if that metadata is missing.
 * Show a small source link to the loaded J-Archive episode in the header or footer. This should be a normal user-initiated link, not an external asset dependency.
 * The team can select tiles manually, click a category header to choose a random playable question in that category, or use the global Random question button. Each playable question in the chosen scope has equal odds, including Daily Doubles and questions closed without scoring. This works for standard and custom boards, including beyond the submission scoring limit.

@@ -14,6 +14,7 @@
   <script src="cheaterboard.js"></script>
   <link rel="stylesheet" href="random-question.css" />
   <script src="random-question.js"></script>
+  <script src="force-reload.js"></script>
   <style>
     :root {
       --board-blue: #071f8f;
@@ -368,7 +369,8 @@
       min-width: 124px;
     }
 
-    .submit-score-button:disabled {
+    .submit-score-button:disabled,
+    .toolbar-button[aria-disabled="true"] {
       opacity: 0.58;
       cursor: default;
       filter: none;
@@ -832,6 +834,7 @@
           </label>
           <button id="randomQuestion" class="toolbar-button random-button" type="button" aria-label="Random question" title="Random question" disabled></button>
           <button id="uploadSession" class="toolbar-button" type="button">Upload Session</button>
+          <button id="forceReload" class="toolbar-button" type="button">Force reload</button>
           <input id="sessionFile" class="visually-hidden" type="file" accept=".json,application/json" />
           <a class="toolbar-button" href="data/jeopardy-session-template.json" download="jeopardy-session-template.json">Download Template</a>
         </div>
@@ -865,6 +868,7 @@
     </header>
 
     <div id="sessionNotice" class="session-notice" role="status" aria-live="polite" hidden></div>
+    <div id="forceReloadStatus" class="session-notice" role="status" aria-live="polite" hidden></div>
 
     <section id="status" class="status" aria-live="polite">
       <div>
@@ -989,6 +993,7 @@
     const GAME_RULES_URL = "data/game-rules.json";
     const LEADERBOARD_API_URL = "https://app-mtb-jeopardy-ftdbbcefh2dqd9d0.canadaeast-01.azurewebsites.net/api/scores";
     const SUBMIT_SCORE_API_URL = LEADERBOARD_API_URL;
+    window.jeopardyForceReload.setup(new URL("refresh-game", LEADERBOARD_API_URL).toString());
     const CHEATERBOARD_API_URL = new URL("cheats", LEADERBOARD_API_URL).toString();
     window.jeopardyCheaterboard.setup(CHEATERBOARD_API_URL);
 
