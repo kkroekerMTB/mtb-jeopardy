@@ -993,7 +993,7 @@
     const GAME_RULES_URL = "data/game-rules.json";
     const LEADERBOARD_API_URL = "https://app-mtb-jeopardy-ftdbbcefh2dqd9d0.canadaeast-01.azurewebsites.net/api/scores";
     const SUBMIT_SCORE_API_URL = LEADERBOARD_API_URL;
-    window.jeopardyForceReload.setup(new URL("refresh-game", LEADERBOARD_API_URL).toString());
+    const forceReload = window.jeopardyForceReload.setup(new URL("refresh-game", LEADERBOARD_API_URL).toString());
     const CHEATERBOARD_API_URL = new URL("cheats", LEADERBOARD_API_URL).toString();
     window.jeopardyCheaterboard.setup(CHEATERBOARD_API_URL);
 
@@ -1213,6 +1213,7 @@
 
       const board = await response.json();
       validateBoard(board);
+      forceReload.setPublishedBoard(board);
       return board;
     }
 

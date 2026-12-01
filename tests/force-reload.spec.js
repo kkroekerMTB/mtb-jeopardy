@@ -1,6 +1,54 @@
 const { test, expect } = require("@playwright/test");
+const fs = require("node:fs");
+const path = require("node:path");
 
 const appUrl = "http://127.0.0.1:4173/index.html";
+const publishedBoard = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/latest-game.json"), "utf8"));
+
+test("freshness hint uses New York's selection day, including fallback episodes and missing metadata", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-02T02:00:00Z") });
+  let selectionDate = "2026-12-01";
+  let apiRequests = 0;
+  await page.route("**/api/refresh-game", route => {
+    apiRequests += 1;
+    return route.abort();
+  });
+  await page.route("**/data/latest-game.json", route => route.fulfill({ json: {
+    ...publishedBoard, selectionDate, selectionMode: "fallback",
+    episodeTitle: "Show #1 - Monday, September 10, 1984"
+  } }));
+  await page.goto(appUrl);
+  const button = page.getByRole("button", { name: "Force reload", exact: true });
+  await expect(page.locator(".tile")).not.toHaveCount(0);
+  await expect(button).not.toHaveClass(/reload-needed/);
+
+  selectionDate = "2026-11-30";
+  await page.reload();
+  await expect(button).toHaveClass(/reload-needed/);
+  await expect(button).toHaveCSS("animation-name", "cheaterboard-pulse");
+  await expect(button.locator("img")).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(button).toHaveCSS("animation-name", "none");
+  await expect(button).toHaveClass(/reload-needed/);
+
+  selectionDate = undefined;
+  await page.reload();
+  await expect(button).toHaveClass(/reload-needed/);
+  expect(apiRequests).toBe(0);
+});
+
+test("a tab left open across New York midnight starts pulsing without a dispatch", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-02T04:59:30Z") });
+  await page.route("**/data/latest-game.json", route => route.fulfill({
+    json: { ...publishedBoard, selectionDate: "2026-12-01" }
+  }));
+  await page.goto(appUrl);
+  await expect(page.locator(".tile")).not.toHaveCount(0);
+  const button = page.locator("#forceReload");
+  await expect(button).not.toHaveClass(/reload-needed/);
+  await page.clock.fastForward(60000);
+  await expect(button).toHaveClass(/reload-needed/);
+});
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -48,6 +96,7 @@ test("pending refresh polls for the selection date without duplicate dispatch or
   await page.clock.install();
   await page.getByRole("button", { name: "Force reload", exact: true }).click();
   await expect(page.locator("#forceReloadStatus")).toContainText("you can keep playing");
+  await expect(page.locator("#forceReload")).not.toHaveClass(/reload-needed/);
   await page.getByRole("button", { name: "Force reload", exact: true }).click({ force: true });
   expect(dispatches).toBe(1);
   await page.clock.fastForward(10000);
@@ -55,6 +104,7 @@ test("pending refresh polls for the selection date without duplicate dispatch or
   await expect(page.locator("#forceReloadStatus")).toContainText("you can keep playing");
   await page.clock.fastForward(10000);
   await expect(page.getByRole("button", { name: "Load today's game", exact: true })).toBeVisible();
+  await expect(page.locator("#forceReload")).not.toHaveClass(/reload-needed/);
   expect(dispatches).toBe(1);
 });
 
@@ -87,5 +137,6 @@ test("a deployment timeout restores the control without resetting the board", as
   await page.clock.fastForward(10 * 60 * 1000);
   await expect(page.locator("#forceReloadStatus")).toContainText("Couldn't refresh");
   await expect(page.locator("#forceReload")).not.toHaveAttribute("aria-disabled", "true");
+  await expect(page.locator("#forceReload")).toHaveClass(/reload-needed/);
   expect(await page.evaluate(() => window.reloadTestMarker)).toBe(true);
 });

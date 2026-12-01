@@ -1,5 +1,6 @@
 .cheaterboard-tab,
-.filter-button.cheaterboard-tab.active {
+.filter-button.cheaterboard-tab.active,
+.toolbar-button.reload-needed {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -47,4 +48,4 @@
 .location-consent #allowLocation { background: #f5ce37; color: #101b56; font-weight: bold; }
 @keyframes cheaterboard-pulse { 0%, 100% { box-shadow: 0 0 12px #ff302b40; } 50% { box-shadow: 0 0 24px #ff302b80; border-color: #ffad71; } }
 @keyframes cheaterboard-flame { to { transform: translateY(-2px) scaleX(.85); filter: brightness(1.25); } }
-@media (prefers-reduced-motion: reduce) { .cheaterboard-tab, .cheaterboard-tab img { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cheaterboard-tab, .cheaterboard-tab img, .toolbar-button.reload-needed { animation: none; } }

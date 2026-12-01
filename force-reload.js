@@ -4,6 +4,24 @@ window.jeopardyForceReload = {
     const status = document.getElementById("forceReloadStatus");
     let ready = false;
     let busy = false;
+    let publishedSelectionDate = null;
+    let hasPublishedBoard = false;
+
+    function updateAttention() {
+      const today = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit"
+      }).format(new Date());
+      const needsRefresh = hasPublishedBoard &&
+        (!publishedSelectionDate || publishedSelectionDate < today);
+      button.classList.toggle("reload-needed", needsRefresh && !busy && !ready);
+      button.title = ready ? "Load today's game and reset your board" :
+        needsRefresh ? "Today's game has not been loaded. Check for a daily refresh." :
+        "Check today's published game";
+    }
+
+    // Recheck the day for tabs left open overnight without making API requests.
+    window.setInterval(updateAttention, 60000);
+    window.addEventListener("focus", updateAttention);
 
     button.addEventListener("click", async () => {
       if (busy) return;
@@ -12,6 +30,7 @@ window.jeopardyForceReload = {
         return;
       }
       busy = true;
+      updateAttention();
       // Random selection temporarily owns native disabled states in the header.
       button.setAttribute("aria-disabled", "true");
       status.hidden = false;
@@ -62,6 +81,7 @@ window.jeopardyForceReload = {
       } finally {
         busy = false;
         button.removeAttribute("aria-disabled");
+        updateAttention();
       }
     });
 
@@ -69,6 +89,16 @@ window.jeopardyForceReload = {
       ready = true;
       button.textContent = "Load today's game";
       status.textContent = "Today's game is ready. Loading it will reset your current board and score.";
+      updateAttention();
     }
+
+    return {
+      setPublishedBoard(board) {
+        hasPublishedBoard = true;
+        publishedSelectionDate = typeof board.selectionDate === "string" &&
+          /^\d{4}-\d{2}-\d{2}$/.test(board.selectionDate) ? board.selectionDate : null;
+        updateAttention();
+      }
+    };
   }
 };
