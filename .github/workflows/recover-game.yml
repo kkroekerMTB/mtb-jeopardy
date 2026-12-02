@@ -1,0 +1,39 @@
+name: Recover Missing Daily Game
+
+on:
+  schedule:
+    - cron: "47 6 * * *"
+      timezone: "America/New_York"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  check:
+    name: Check published game freshness
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      required: ${{ steps.freshness.outputs.required }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Configure Pages
+        id: pages
+        uses: actions/configure-pages@v5
+      - name: Check today's published board
+        id: freshness
+        run: node scripts/check-game-freshness.js
+        env:
+          CURRENT_GAME_DATA_URL: ${{ steps.pages.outputs.base_url }}/data/latest-game.json
+
+  recover:
+    name: Refresh stale or missing game
+    needs: check
+    if: needs.check.outputs.required == 'true'
+    uses: ./.github/workflows/pages.yml

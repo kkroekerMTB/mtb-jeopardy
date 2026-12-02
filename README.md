@@ -153,7 +153,9 @@ Download [the playable template](data/jeopardy-session-template.json) from the a
 * The site is published with GitHub Pages from the root-level `index.html` file.
 * The GitHub Actions workflow at `.github/workflows/pages.yml` runs the Playwright test suite with `npm test` before deployment.
 * Deployment is gated on passing tests: the Pages artifact is packaged and deployed only after the Playwright job succeeds.
-* The workflow runs on pushes to `main`, can be run manually with `workflow_dispatch`, and runs daily at 05:17 UTC.
+* The workflow runs on pushes to `main`, can be run manually with `workflow_dispatch`, and is scheduled daily at 12:17 AM in `America/New_York` (including daylight-saving changes).
+* `Recover Missing Daily Game` checks the published board at 6:47 AM in `America/New_York` and reuses the Pages workflow only if today's board is missing or stale. It can also be run manually. An unavailable or malformed freshness response fails the check rather than assuming the board is stale.
+* GitHub Actions schedules can be delayed or dropped; these schedules provide a primary attempt and a later recovery attempt, not a guaranteed publication deadline. The existing **Force reload** control remains available for on-demand recovery.
 * The package job configures the current Pages URL, refreshes `data/latest-game.json` with `npm run update:data`, and then uploads the Pages artifact.
 * GitHub Pages should be configured to use GitHub Actions as its source.
 

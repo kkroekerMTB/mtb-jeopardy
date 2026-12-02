@@ -5,7 +5,8 @@ on:
     branches:
       - main
   schedule:
-    - cron: "0 0 * * *"
+    - cron: "17 0 * * *"
+      timezone: "America/New_York"
   workflow_dispatch:
   workflow_call:
 
